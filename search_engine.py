@@ -15,16 +15,16 @@ class SearchEngine:
         self.k = k
 
         # Основные структуры индексов
-        self.inverted_index = defaultdict(set)  # type: Dict[str, Set[int]]
-        self.positional_index = defaultdict(lambda: defaultdict(list))  # type: Dict[str, Dict[int, List[int]]]
-        self.kgram_index = defaultdict(set)  # type: Dict[str, Set[str]]  # k-gram -> set(terms)
+        self.inverted_index: Dict[str, Set[int]] = defaultdict(set)
+        self.positional_index: Dict[str, Dict[int, List[int]]] = defaultdict(lambda: defaultdict(list))
+        self.kgram_index: Dict[str, Set[str]] = defaultdict(set)  # k-gram -> set(terms)
 
         # Для TF-IDF
-        self.doc_term_freqs = {}  # type: Dict[int, Counter]
-        self.doc_norms = {}  # type: Dict[int, float]
-        self.N = 0  # type: int  # количество документов
-        self.doc_ids = []  # type: List[int]  # список ID документов
-        self.doc_id_to_path = {}  # type: Dict[int, str]
+        self.doc_term_freqs: Dict[int, Counter] = {}
+        self.doc_norms: Dict[int, float] = {}
+        self.N: int = 0  # количество документов
+        self.doc_ids: List[int] = []  # список ID документов
+        self.doc_id_to_path: Dict[int, str] = {}
 
         # Регулярка для токенизации
         self.token_pattern = re.compile(r"\w+", re.UNICODE)
@@ -68,6 +68,54 @@ class SearchEngine:
         for i in range(len(padded) - self.k + 1):
             kgram = padded[i:i + self.k]
             self.kgram_index[kgram].add(term)
+
+    def _to_rpn(self, tokens: List[str]) -> List[str]:
+        """
+        Переводит список токенов в постфиксную запись (Reverse Polish Notation)
+        с учётом приоритета операторов:
+        NOT (3) > AND (2) > OR (1)
+        """
+        output: List[str] = []
+        stack: List[str] = []
+
+        precedence = {
+            "NOT": 3,
+            "AND": 2,
+            "OR": 1,
+        }
+
+        for token in tokens:
+            if token in ("AND", "OR", "NOT"):
+                # для NOT делаем его правой ассоциативностью (обрабатываем только NOT над NOT)
+                if token == "NOT":
+                    while stack and stack[-1] == "NOT":
+                        output.append(stack.pop())
+                else:
+                    # AND и OR – лево-ассоциативные
+                    while stack and stack[-1] in precedence and precedence[stack[-1]] >= precedence[token]:
+                        output.append(stack.pop())
+                stack.append(token)
+
+            elif token == "(":
+                stack.append(token)
+
+            elif token == ")":
+                # выталкиваем до открывающей скобки
+                while stack and stack[-1] != "(":
+                    output.append(stack.pop())
+                if stack and stack[-1] == "(":
+                    stack.pop()  # убрать "("
+
+            else:
+                # это терм
+                output.append(token)
+
+        # остаток стека
+        while stack:
+            output.append(stack.pop())
+
+        return output
+
 
     # ---------- ПОСТРОЕНИЕ ИНДЕКСОВ ----------
 
@@ -116,19 +164,101 @@ class SearchEngine:
 
     # ---------- ЗДЕСЬ ПОТОМ СДЕЛАЕМ ПОИСК -----------
 
-    # TODO: search_boolean()
+    # ---------- BOOLEAN POISK ----------
+
+    def _tokenize_boolean_query(self, query: str) -> List[str]:
+        """
+        Разбирает Boolean-запрос в токены:
+        - слова (термы)
+        - операторы AND/OR/NOT
+        - скобки ( и )
+        Пример: 'apple AND (banana OR NOT orange)'
+        -> ['apple', 'AND', '(', 'banana', 'OR', 'NOT', 'orange', ')']
+        """
+        pattern = re.compile(r"\w+|\(|\)")
+        raw_tokens = pattern.findall(query)
+        tokens: List[str] = []
+
+        for t in raw_tokens:
+            if t == "(" or t == ")":
+                tokens.append(t)
+            else:
+                up = t.upper()
+                if up in ("AND", "OR", "NOT"):
+                    tokens.append(up)          # оператор храним в верхнем регистре
+                else:
+                    tokens.append(t.lower())   # термы приводим к lower, как в индексе
+
+        return tokens
+
+    def search_boolean(self, query: str) -> Set[int]:
+        """
+        Выполняет Boolean-поиск по запросу с AND/OR/NOT и скобками.
+        Возвращает множество doc_id.
+        """
+        tokens = self._tokenize_boolean_query(query)
+        if not tokens:
+            return set()
+
+        rpn = self._to_rpn(tokens)
+        all_docs: Set[int] = set(self.doc_ids)
+        stack: List[Set[int]] = []
+
+        for token in rpn:
+            if token in ("AND", "OR", "NOT"):
+                if token == "NOT":
+                    if not stack:
+                        # Формально "NOT" без операнда – некорректный запрос.
+                        # Можно вернуть пустое множество или ALL_DOCS.
+                        # Оставим безопасный вариант – пустой результат.
+                        return set()
+                    operand = stack.pop()
+                    stack.append(all_docs - operand)
+                else:
+                    # AND / OR – бинарные операторы
+                    if len(stack) < 2:
+                        return set()
+                    right = stack.pop()
+                    left = stack.pop()
+                    if token == "AND":
+                        stack.append(left & right)
+                    else:  # OR
+                        stack.append(left | right)
+            else:
+                # это терм
+                postings = self.inverted_index.get(token, set())
+                stack.append(set(postings))
+
+        if not stack:
+            return set()
+
+        result = stack.pop()
+        # На всякий случай, если в стеке осталось что-то ещё, игнорируем.
+        return result
+
+
     # TODO: search_phrase()
     # TODO: search_wildcard()
     # TODO: rank_jaccard()
     # TODO: rank_cosine()
 
 def main():
-    # Пример использования: построить индексы и ничего не падать :)
     data_dir = "data"
     engine = SearchEngine(data_dir=data_dir, k=3)
     print("Building indexes...")
     engine.build_indexes()
-    print("Done. Loaded {} documents.".format(engine.N))
+    print(f"Done. Loaded {engine.N} documents.")
+
+    # Небольшой REPL для Boolean-поиска
+    while True:
+        query = input("\nBoolean query (empty to exit): ").strip()
+        if not query:
+            break
+        result = engine.search_boolean(query)
+        print(f"Found {len(result)} documents:")
+        for doc_id in sorted(result):
+            path = engine.doc_id_to_path.get(doc_id, f"id={doc_id}")
+            print(f"  {doc_id}: {path}")
 
     # Позже сюда добавим демо-вызовы методов поиска и ранжирования.
 
