@@ -116,6 +116,40 @@ class SearchEngine:
 
         return output
 
+    def _phrase_in_doc(
+        self,
+        terms: List[str],
+        postings_per_term: List[Dict[int, List[int]]],
+        doc_id: int
+    ) -> bool:
+        """
+        Проверяет, встречается ли фраза (последовательность terms)
+        подряд в данном документе.
+        Использует positional_index.
+        """
+        # Для каждого терма возьмём множество позиций в этом документе
+        pos_sets: List[Set[int]] = []
+        for postings in postings_per_term:
+            positions = postings.get(doc_id, [])
+            if not positions:
+                return False
+            pos_sets.append(set(positions))
+
+        # Перебираем позиции первого терма и смотрим,
+        # есть ли там цепочка p, p+1, p+2, ...
+        first_positions = pos_sets[0]
+        for p in first_positions:
+            ok = True
+            # i = 1..len(terms)-1, терм i должен стоять в позиции p+i
+            for i in range(1, len(terms)):
+                if (p + i) not in pos_sets[i]:
+                    ok = False
+                    break
+            if ok:
+                return True
+
+        return False
+
 
     # ---------- ПОСТРОЕНИЕ ИНДЕКСОВ ----------
 
@@ -237,7 +271,52 @@ class SearchEngine:
         return result
 
 
-    # TODO: search_phrase()
+    def search_phrase(self, phrase: str) -> Set[int]:
+        """
+        Фразовый поиск по позиционному индексу.
+        Примеры:
+        - search_phrase('"information retrieval"')
+        - search_phrase('information retrieval')
+
+        Возвращает множество doc_id, где термины встречаются подряд.
+        """
+        phrase = phrase.strip()
+        # Уберём внешние кавычки, если есть
+        if phrase.startswith('"') and phrase.endswith('"') and len(phrase) >= 2:
+            phrase = phrase[1:-1]
+
+        terms = self._tokenize(phrase)
+        if not terms:
+            return set()
+
+        # Фраза из одного слова – это обычный терм
+        if len(terms) == 1:
+            term = terms[0]
+            return set(self.inverted_index.get(term, set()))
+
+        # Собираем позиционные postings для каждого терма
+        postings_per_term: List[Dict[int, List[int]]] = []
+        for term in terms:
+            postings = self.positional_index.get(term)
+            if not postings:
+                # если какого-то терма нет вообще, фразы нет нигде
+                return set()
+            postings_per_term.append(postings)
+
+        # Документы, которые содержат все термы
+        common_docs: Set[int] = set(postings_per_term[0].keys())
+        for postings in postings_per_term[1:]:
+            common_docs &= set(postings.keys())
+            if not common_docs:
+                return set()
+
+        result: Set[int] = set()
+        for doc_id in common_docs:
+            if self._phrase_in_doc(terms, postings_per_term, doc_id):
+                result.add(doc_id)
+
+        return result
+
     # TODO: search_wildcard()
     # TODO: rank_jaccard()
     # TODO: rank_cosine()
@@ -249,16 +328,20 @@ def main():
     engine.build_indexes()
     print(f"Done. Loaded {engine.N} documents.")
 
-    # Небольшой REPL для Boolean-поиска
+    # Пример: фразовый поиск
     while True:
-        query = input("\nBoolean query (empty to exit): ").strip()
-        if not query:
+        phrase = input('\nPhrase query (empty to exit phrase mode): ').strip()
+        if not phrase:
             break
-        result = engine.search_boolean(query)
-        print(f"Found {len(result)} documents:")
+        result = engine.search_phrase(phrase)
+        print(f"Found {len(result)} documents for phrase [{phrase}]:")
         for doc_id in sorted(result):
             path = engine.doc_id_to_path.get(doc_id, f"id={doc_id}")
             print(f"  {doc_id}: {path}")
+
+    # Тут можешь оставить/убрать REPL для Boolean-поиска,
+    # который мы делали раньше.
+
 
     # Позже сюда добавим демо-вызовы методов поиска и ранжирования.
 
