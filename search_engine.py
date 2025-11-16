@@ -59,16 +59,6 @@ class SearchEngine:
         tokens = [m.group(0).lower() for m in self.token_pattern.finditer(text)]
         return tokens
 
-    def _add_kgrams_for_term(self, term: str):
-        """
-        Строит k-граммы для терма и добавляет в k-gram индекс.
-        Обычно добавляют границы: ^ и $ (например, ^info$, k=3 -> ^in, inf, nfo, fo$)
-        """
-        padded = "^{0}$".format(term)
-        for i in range(len(padded) - self.k + 1):
-            kgram = padded[i:i + self.k]
-            self.kgram_index[kgram].add(term)
-
     def _to_rpn(self, tokens: List[str]) -> List[str]:
         """
         Переводит список токенов в постфиксную запись (Reverse Polish Notation)
@@ -149,6 +139,59 @@ class SearchEngine:
                 return True
 
         return False
+
+    def _add_kgrams_for_term(self, term: str):
+        """
+        Строит k-граммы для терма и добавляет в k-gram индекс.
+        Обычно добавляют границы: ^ и $ (например, ^info$, k=3 -> ^in, inf, nfo, fo$)
+        """
+        padded = "^{0}$".format(term)
+        for i in range(len(padded) - self.k + 1):
+            kgram = padded[i:i + self.k]
+            self.kgram_index[kgram].add(term)
+
+    def _kgrams_from_wildcard(self, pattern: str) -> List[str]:
+        """
+        Генерирует k-граммы из wildcard-паттерна.
+        Пример:
+           comp*  -> ^co, com, omp
+           *tion  -> tio, ion, on$
+           comp*ing -> ^co, com, omp, mpi, pin, ing
+        k-граммы, содержащие *, пропускаются.
+        """
+        padded = f"^{pattern}$"
+        kgrams = []
+        for i in range(len(padded) - self.k + 1):
+            kg = padded[i:i + self.k]
+            if "*" in kg:
+                continue
+            kgrams.append(kg)
+        return kgrams
+
+    def _wildcard_candidates(self, pattern: str) -> Set[str]:
+        """
+        Возвращает набор термов-кандидатов по пересечению k-грамм.
+        """
+        kgrams = self._kgrams_from_wildcard(pattern)
+        if not kgrams:
+            # Если не получилось построить ни одной k-граммы
+            # (например, патттерн слишком маленький),
+            # то лучше вернуть ВСЕ термы.
+            return set(self.inverted_index.keys())
+
+        candidate_sets = []
+
+        for kg in kgrams:
+            candidate_sets.append(self.kgram_index.get(kg, set()))
+
+        # пересекаем
+        candidates = set(candidate_sets[0])
+        for s in candidate_sets[1:]:
+            candidates &= set(s)
+            if not candidates:
+                break
+
+        return candidates
 
 
     # ---------- ПОСТРОЕНИЕ ИНДЕКСОВ ----------
@@ -270,6 +313,7 @@ class SearchEngine:
         # На всякий случай, если в стеке осталось что-то ещё, игнорируем.
         return result
 
+    # ---------- PHRASE POISK ----------
 
     def search_phrase(self, phrase: str) -> Set[int]:
         """
@@ -317,7 +361,33 @@ class SearchEngine:
 
         return result
 
-    # TODO: search_wildcard()
+    def search_wildcard(self, pattern: str) -> Set[int]:
+        """
+        Wildcard поиск через k-gram индекс:
+        поддерживает * в любом месте.
+        Например:
+            comp*
+            *tion
+            comp*ing
+            c*mput*r
+        """
+        # Превращаем wildcard в regex: comp* -> ^comp.*$
+        regex_pattern = "^" + pattern.replace("*", ".*") + "$"
+        regex = re.compile(regex_pattern)
+
+        # Кандидаты по k-grams
+        candidates = self._wildcard_candidates(pattern)
+
+        # Финальный отсев: только термы, реально подходящие regex'у
+        matching_terms = [t for t in candidates if regex.match(t)]
+
+        # Документы: объединение postings всех подходящих термов
+        result_docs = set()
+        for term in matching_terms:
+            result_docs |= self.inverted_index.get(term, set())
+
+        return result_docs
+
     # TODO: rank_jaccard()
     # TODO: rank_cosine()
 
@@ -329,15 +399,16 @@ def main():
     print(f"Done. Loaded {engine.N} documents.")
 
     # Пример: фразовый поиск
+    # Wildcard search REPL
     while True:
-        phrase = input('\nPhrase query (empty to exit phrase mode): ').strip()
-        if not phrase:
+        pattern = input("\nWildcard query (empty to exit): ").strip()
+        if not pattern:
             break
-        result = engine.search_phrase(phrase)
-        print(f"Found {len(result)} documents for phrase [{phrase}]:")
-        for doc_id in sorted(result):
-            path = engine.doc_id_to_path.get(doc_id, f"id={doc_id}")
-            print(f"  {doc_id}: {path}")
+        res = engine.search_wildcard(pattern)
+        print(f"Found {len(res)} documents for wildcard [{pattern}]:")
+        for doc_id in sorted(res):
+            print(" ", doc_id, engine.doc_id_to_path[doc_id])
+
 
     # Тут можешь оставить/убрать REPL для Boolean-поиска,
     # который мы делали раньше.
