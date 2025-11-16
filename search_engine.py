@@ -8,33 +8,33 @@ from typing import List, Dict, Set, Tuple
 class SearchEngine:
     def __init__(self, data_dir: str, k: int = 3):
         """
-        :param data_dir: путь к папке с текстовыми файлами
-        :param k: размер k-грамм для wildcard поиска
+        :param data_dir: path to directory with text files
+        :param k: size of k-grams for wildcard search
         """
         self.data_dir = data_dir
         self.k = k
 
-        # Основные структуры индексов
+        # Main index structures
         self.inverted_index: Dict[str, Set[int]] = defaultdict(set)
         self.positional_index: Dict[str, Dict[int, List[int]]] = defaultdict(lambda: defaultdict(list))
         self.kgram_index: Dict[str, Set[str]] = defaultdict(set)  # k-gram -> set(terms)
 
-        # Для TF-IDF
+        # For TF-IDF
         self.doc_term_freqs: Dict[int, Counter] = {}
         self.doc_norms: Dict[int, float] = {}
-        self.N: int = 0  # количество документов
-        self.doc_ids: List[int] = []  # список ID документов
+        self.N: int = 0  # number of documents
+        self.doc_ids: List[int] = []  # list of document IDs
         self.doc_id_to_path: Dict[int, str] = {}
 
-        # Регулярка для токенизации
+        # Regex pattern for tokenization
         self.token_pattern = re.compile(r"\w+", re.UNICODE)
 
-    # ---------- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ----------
+    # ---------- HELPER METHODS ----------
 
     def _load_documents(self) -> List[Tuple[int, str]]:
         """
-        Загружает документы из data_dir.
-        Возвращает список кортежей (doc_id, text).
+        Loads documents from data_dir.
+        Returns a list of tuples (doc_id, text).
         """
         docs = []
         doc_id = 0
@@ -53,16 +53,16 @@ class SearchEngine:
 
     def _tokenize(self, text: str) -> List[str]:
         """
-        Простая токенизация: берем последовательности \\w и приводим к lower.
-        Тут же можно добавить стемминг/лемматизацию, если захочешь.
+        Simple tokenization: takes \\w sequences and converts to lowercase.
+        Can add stemming/lemmatization here if needed.
         """
         tokens = [m.group(0).lower() for m in self.token_pattern.finditer(text)]
         return tokens
 
     def _to_rpn(self, tokens: List[str]) -> List[str]:
         """
-        Переводит список токенов в постфиксную запись (Reverse Polish Notation)
-        с учётом приоритета операторов:
+        Converts a list of tokens to Reverse Polish Notation (RPN)
+        with operator precedence:
         NOT (3) > AND (2) > OR (1)
         """
         output: List[str] = []
@@ -76,12 +76,12 @@ class SearchEngine:
 
         for token in tokens:
             if token in ("AND", "OR", "NOT"):
-                # для NOT делаем его правой ассоциативностью (обрабатываем только NOT над NOT)
+                # for NOT, make it right-associative (only handle NOT over NOT)
                 if token == "NOT":
                     while stack and stack[-1] == "NOT":
                         output.append(stack.pop())
                 else:
-                    # AND и OR – лево-ассоциативные
+                    # AND and OR are left-associative
                     while stack and stack[-1] in precedence and precedence[stack[-1]] >= precedence[token]:
                         output.append(stack.pop())
                 stack.append(token)
@@ -90,17 +90,17 @@ class SearchEngine:
                 stack.append(token)
 
             elif token == ")":
-                # выталкиваем до открывающей скобки
+                # pop until opening parenthesis
                 while stack and stack[-1] != "(":
                     output.append(stack.pop())
                 if stack and stack[-1] == "(":
-                    stack.pop()  # убрать "("
+                    stack.pop()  # remove "("
 
             else:
-                # это терм
+                # this is a term
                 output.append(token)
 
-        # остаток стека
+        # remaining stack
         while stack:
             output.append(stack.pop())
 
@@ -113,11 +113,10 @@ class SearchEngine:
         doc_id: int
     ) -> bool:
         """
-        Проверяет, встречается ли фраза (последовательность terms)
-        подряд в данном документе.
-        Использует positional_index.
+        Checks if a phrase (sequence of terms) appears consecutively in the given document.
+        Uses positional_index.
         """
-        # Для каждого терма возьмём множество позиций в этом документе
+        # For each term, get the set of positions in this document
         pos_sets: List[Set[int]] = []
         for postings in postings_per_term:
             positions = postings.get(doc_id, [])
@@ -125,12 +124,12 @@ class SearchEngine:
                 return False
             pos_sets.append(set(positions))
 
-        # Перебираем позиции первого терма и смотрим,
-        # есть ли там цепочка p, p+1, p+2, ...
+        # Iterate through positions of the first term and check
+        # if there is a chain p, p+1, p+2, ...
         first_positions = pos_sets[0]
         for p in first_positions:
             ok = True
-            # i = 1..len(terms)-1, терм i должен стоять в позиции p+i
+            # i = 1..len(terms)-1, term i should be at position p+i
             for i in range(1, len(terms)):
                 if (p + i) not in pos_sets[i]:
                     ok = False
@@ -142,8 +141,8 @@ class SearchEngine:
 
     def _add_kgrams_for_term(self, term: str):
         """
-        Строит k-граммы для терма и добавляет в k-gram индекс.
-        Обычно добавляют границы: ^ и $ (например, ^info$, k=3 -> ^in, inf, nfo, fo$)
+        Builds k-grams for a term and adds them to the k-gram index.
+        Usually adds boundaries: ^ and $ (e.g., ^info$, k=3 -> ^in, inf, nfo, fo$)
         """
         padded = "^{0}$".format(term)
         for i in range(len(padded) - self.k + 1):
@@ -152,12 +151,12 @@ class SearchEngine:
 
     def _kgrams_from_wildcard(self, pattern: str) -> List[str]:
         """
-        Генерирует k-граммы из wildcard-паттерна.
-        Пример:
+        Generates k-grams from a wildcard pattern.
+        Example:
            comp*  -> ^co, com, omp
            *tion  -> tio, ion, on$
            comp*ing -> ^co, com, omp, mpi, pin, ing
-        k-граммы, содержащие *, пропускаются.
+        k-grams containing * are skipped.
         """
         padded = f"^{pattern}$"
         kgrams = []
@@ -170,13 +169,13 @@ class SearchEngine:
 
     def _wildcard_candidates(self, pattern: str) -> Set[str]:
         """
-        Возвращает набор термов-кандидатов по пересечению k-грамм.
+        Returns a set of candidate terms by intersecting k-grams.
         """
         kgrams = self._kgrams_from_wildcard(pattern)
         if not kgrams:
-            # Если не получилось построить ни одной k-граммы
-            # (например, патттерн слишком маленький),
-            # то лучше вернуть ВСЕ термы.
+            # If no k-grams could be built
+            # (e.g., pattern is too small),
+            # return ALL terms.
             return set(self.inverted_index.keys())
 
         candidate_sets = []
@@ -184,7 +183,7 @@ class SearchEngine:
         for kg in kgrams:
             candidate_sets.append(self.kgram_index.get(kg, set()))
 
-        # пересекаем
+        # intersect
         candidates = set(candidate_sets[0])
         for s in candidate_sets[1:]:
             candidates &= set(s)
@@ -195,8 +194,8 @@ class SearchEngine:
 
     def _candidate_docs(self, terms: List[str]) -> Set[int]:
         """
-        Возвращает множество документов, в которых есть хотя бы один из термов.
-        Используем для ранжирования, чтобы не считать нули для всех остальных.
+        Returns a set of documents that contain at least one of the terms.
+        Used for ranking to avoid computing zeros for all other documents.
         """
         candidates: Set[int] = set()
         for term in terms:
@@ -205,7 +204,7 @@ class SearchEngine:
 
     def _idf(self, term: str) -> float:
         """
-        IDF для схемы ltc (только для запроса).
+        IDF for ltc scheme (only for query).
         idf = log10(N / df)
         """
         df = len(self.inverted_index.get(term, []))
@@ -214,40 +213,40 @@ class SearchEngine:
         return math.log10(self.N / df)
 
 
-    # ---------- ПОСТРОЕНИЕ ИНДЕКСОВ ----------
+    # ---------- INDEX BUILDING ----------
 
     def build_indexes(self):
         """
-        Основной метод: строит
-        - инвертированный индекс
-        - позиционный индекс
-        - k-gram индекс
-        - структуры для TF-IDF
+        Main method: builds
+        - inverted index
+        - positional index
+        - k-gram index
+        - structures for TF-IDF
         """
         docs = self._load_documents()
         for doc_id, text in docs:
             tokens = self._tokenize(text)
 
-            # Для TF-IDF:
+            # For TF-IDF:
             term_freqs = Counter(tokens)
             self.doc_term_freqs[doc_id] = term_freqs
 
-            # Инвертированный и позиционный индексы
+            # Inverted and positional indexes
             for position, term in enumerate(tokens):
                 self.inverted_index[term].add(doc_id)
                 self.positional_index[term][doc_id].append(position)
 
-            # k-gram индекс строим по уникальным термам документа
+            # Build k-gram index from unique terms in the document
             for term in term_freqs.keys():
                 self._add_kgrams_for_term(term)
 
-        # Предрасчет норм TF-IDF векторов документов
+        # Precompute norms of TF-IDF document vectors
         self._compute_doc_norms()
 
     def _compute_doc_norms(self):
         """
-        Предрасчитывает длины (нормы) TF-IDF векторов документов для косинусного ранжирования.
-        Используем схему lnc для документов:
+        Precomputes lengths (norms) of TF-IDF document vectors for cosine ranking.
+        Uses lnc scheme for documents:
         - l: log(tf)
         - n: no idf
         - c: cosine normalization
@@ -259,17 +258,17 @@ class SearchEngine:
                 squared_sum += w_td * w_td
             self.doc_norms[doc_id] = math.sqrt(squared_sum) if squared_sum > 0 else 1.0
 
-    # ---------- ЗДЕСЬ ПОТОМ СДЕЛАЕМ ПОИСК -----------
+    # ---------- SEARCH METHODS ----------
 
-    # ---------- BOOLEAN POISK ----------
+    # ---------- BOOLEAN SEARCH ----------
 
     def _tokenize_boolean_query(self, query: str) -> List[str]:
         """
-        Разбирает Boolean-запрос в токены:
-        - слова (термы)
-        - операторы AND/OR/NOT
-        - скобки ( и )
-        Пример: 'apple AND (banana OR NOT orange)'
+        Parses a Boolean query into tokens:
+        - words (terms)
+        - operators AND/OR/NOT
+        - parentheses ( and )
+        Example: 'apple AND (banana OR NOT orange)'
         -> ['apple', 'AND', '(', 'banana', 'OR', 'NOT', 'orange', ')']
         """
         pattern = re.compile(r"\w+|\(|\)")
@@ -282,16 +281,16 @@ class SearchEngine:
             else:
                 up = t.upper()
                 if up in ("AND", "OR", "NOT"):
-                    tokens.append(up)          # оператор храним в верхнем регистре
+                    tokens.append(up)          # store operator in uppercase
                 else:
-                    tokens.append(t.lower())   # термы приводим к lower, как в индексе
+                    tokens.append(t.lower())   # convert terms to lowercase, as in index
 
         return tokens
 
     def search_boolean(self, query: str) -> Set[int]:
         """
-        Выполняет Boolean-поиск по запросу с AND/OR/NOT и скобками.
-        Возвращает множество doc_id.
+        Performs Boolean search on a query with AND/OR/NOT and parentheses.
+        Returns a set of doc_id.
         """
         tokens = self._tokenize_boolean_query(query)
         if not tokens:
@@ -305,14 +304,14 @@ class SearchEngine:
             if token in ("AND", "OR", "NOT"):
                 if token == "NOT":
                     if not stack:
-                        # Формально "NOT" без операнда – некорректный запрос.
-                        # Можно вернуть пустое множество или ALL_DOCS.
-                        # Оставим безопасный вариант – пустой результат.
+                        # Formally, "NOT" without operand is an invalid query.
+                        # Can return empty set or ALL_DOCS.
+                        # Use safe option – empty result.
                         return set()
                     operand = stack.pop()
                     stack.append(all_docs - operand)
                 else:
-                    # AND / OR – бинарные операторы
+                    # AND / OR are binary operators
                     if len(stack) < 2:
                         return set()
                     right = stack.pop()
@@ -322,7 +321,7 @@ class SearchEngine:
                     else:  # OR
                         stack.append(left | right)
             else:
-                # это терм
+                # this is a term
                 postings = self.inverted_index.get(token, set())
                 stack.append(set(postings))
 
@@ -330,22 +329,22 @@ class SearchEngine:
             return set()
 
         result = stack.pop()
-        # На всякий случай, если в стеке осталось что-то ещё, игнорируем.
+        # Just in case, if something else remains in the stack, ignore it.
         return result
 
-    # ---------- PHRASE POISK ----------
+    # ---------- PHRASE SEARCH ----------
 
     def search_phrase(self, phrase: str) -> Set[int]:
         """
-        Фразовый поиск по позиционному индексу.
-        Примеры:
+        Phrase search using positional index.
+        Examples:
         - search_phrase('"information retrieval"')
         - search_phrase('information retrieval')
 
-        Возвращает множество doc_id, где термины встречаются подряд.
+        Returns a set of doc_id where terms appear consecutively.
         """
         phrase = phrase.strip()
-        # Уберём внешние кавычки, если есть
+        # Remove outer quotes if present
         if phrase.startswith('"') and phrase.endswith('"') and len(phrase) >= 2:
             phrase = phrase[1:-1]
 
@@ -353,21 +352,21 @@ class SearchEngine:
         if not terms:
             return set()
 
-        # Фраза из одного слова – это обычный терм
+        # Single-word phrase is just a regular term
         if len(terms) == 1:
             term = terms[0]
             return set(self.inverted_index.get(term, set()))
 
-        # Собираем позиционные postings для каждого терма
+        # Collect positional postings for each term
         postings_per_term: List[Dict[int, List[int]]] = []
         for term in terms:
             postings = self.positional_index.get(term)
             if not postings:
-                # если какого-то терма нет вообще, фразы нет нигде
+                # if any term is missing, phrase doesn't exist anywhere
                 return set()
             postings_per_term.append(postings)
 
-        # Документы, которые содержат все термы
+        # Documents that contain all terms
         common_docs: Set[int] = set(postings_per_term[0].keys())
         for postings in postings_per_term[1:]:
             common_docs &= set(postings.keys())
@@ -383,25 +382,25 @@ class SearchEngine:
 
     def search_wildcard(self, pattern: str) -> Set[int]:
         """
-        Wildcard поиск через k-gram индекс:
-        поддерживает * в любом месте.
-        Например:
+        Wildcard search through k-gram index:
+        supports * anywhere.
+        Examples:
             comp*
             *tion
             comp*ing
             c*mput*r
         """
-        # Превращаем wildcard в regex: comp* -> ^comp.*$
+        # Convert wildcard to regex: comp* -> ^comp.*$
         regex_pattern = "^" + pattern.replace("*", ".*") + "$"
         regex = re.compile(regex_pattern)
 
-        # Кандидаты по k-grams
+        # Candidates by k-grams
         candidates = self._wildcard_candidates(pattern)
 
-        # Финальный отсев: только термы, реально подходящие regex'у
+        # Final filtering: only terms that actually match the regex
         matching_terms = [t for t in candidates if regex.match(t)]
 
-        # Документы: объединение postings всех подходящих термов
+        # Documents: union of postings of all matching terms
         result_docs = set()
         for term in matching_terms:
             result_docs |= self.inverted_index.get(term, set())
@@ -410,8 +409,8 @@ class SearchEngine:
 
     def rank_jaccard(self, query: str, top_k: int = 10) -> List[Tuple[int, float]]:
         """
-        Ранжирование по Jaccard коэффициенту.
-        Возвращает список (doc_id, score), отсортированный по убыванию score.
+        Ranking by Jaccard coefficient.
+        Returns a list of (doc_id, score), sorted by descending score.
         """
         terms = self._tokenize(query)
         if not terms:
@@ -419,7 +418,7 @@ class SearchEngine:
 
         query_set = set(terms)
 
-        # Берем только документы, в которых есть хотя бы один терм
+        # Take only documents that contain at least one term
         candidate_docs = self._candidate_docs(terms)
         scores: List[Tuple[int, float]] = []
 
@@ -433,14 +432,14 @@ class SearchEngine:
             if score > 0:
                 scores.append((doc_id, score))
 
-        # сортируем по убыванию score, при равенстве – по doc_id
+        # sort by descending score, on tie by doc_id
         scores.sort(key=lambda x: (-x[1], x[0]))
         return scores[:top_k]
 
     def rank_cosine(self, query: str, top_k: int = 10) -> List[Tuple[int, float]]:
         """
-        Ранжирование по TF-IDF (lnc.ltc) + косинусная схожесть.
-        Возвращает список (doc_id, score), отсортированный по убыванию score.
+        Ranking by TF-IDF (lnc.ltc) + cosine similarity.
+        Returns a list of (doc_id, score), sorted by descending score.
         """
         terms = self._tokenize(query)
         if not terms:
@@ -449,7 +448,7 @@ class SearchEngine:
         # tf_q
         tf_q = Counter(terms)
 
-        # веса запроса (ltc): w_tq = (1 + log10(tf_q)) * idf
+        # query weights (ltc): w_tq = (1 + log10(tf_q)) * idf
         query_weights: Dict[str, float] = {}
         for term, tf in tf_q.items():
             if tf <= 0:
@@ -461,13 +460,13 @@ class SearchEngine:
         if not query_weights:
             return []
 
-        # нормировка запроса (c)
+        # query normalization (c)
         sq_sum = sum(w * w for w in query_weights.values())
         norm_q = math.sqrt(sq_sum) if sq_sum > 0 else 1.0
         for term in list(query_weights.keys()):
             query_weights[term] /= norm_q
 
-        # кандидаты – документы, содержащие хотя бы один терм запроса
+        # candidates – documents containing at least one query term
         candidate_docs = self._candidate_docs(list(query_weights.keys()))
         scores: List[Tuple[int, float]] = []
 
@@ -477,13 +476,13 @@ class SearchEngine:
             if norm_d == 0:
                 continue
 
-            # скалярное произведение: sum_t w_tq * w_td
+            # dot product: sum_t w_tq * w_td
             dot = 0.0
             for term, w_tq in query_weights.items():
                 tf_d = doc_tf.get(term, 0)
                 if tf_d == 0:
                     continue
-                w_td = 1 + math.log10(tf_d)  # lnc: только log(tf), без idf, нормировка уже в norm_d
+                w_td = 1 + math.log10(tf_d)  # lnc: only log(tf), no idf, normalization already in norm_d
                 dot += w_tq * w_td
 
             if dot == 0.0:
@@ -497,8 +496,8 @@ class SearchEngine:
 
     def print_inverted_index(self, max_terms: int = None):
         """
-        Выводит инвертированный индекс в читаемом формате.
-        :param max_terms: максимальное количество терминов для вывода (None = все)
+        Prints the inverted index in a readable format.
+        :param max_terms: maximum number of terms to print (None = all)
         """
         terms = sorted(self.inverted_index.keys())
         
