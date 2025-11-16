@@ -1,0 +1,9 @@
+information retrieval is an important area of computer science that affects many real-world applications.
+
+We present an introduction to information retrieval with several practical examples and exercises.
+
+We present an introduction to information retrieval with several practical examples and exercises.
+
+We present an introduction to information retrieval with several practical examples and exercises.
+
+This document discusses information retrieval and explains basic concepts, models and algorithms.

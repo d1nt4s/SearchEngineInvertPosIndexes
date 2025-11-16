@@ -1,0 +1,9 @@
+database systems is an important area of computer science that affects many real-world applications.
+
+The goal of this text is to provide an overview of database systems for beginners and advanced readers.
+
+Students often struggle with database systems, especially when implementing algorithms from scratch.
+
+database systems is an important area of computer science that affects many real-world applications.
+
+This document discusses database systems and explains basic concepts, models and algorithms.

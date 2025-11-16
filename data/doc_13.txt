@@ -1,0 +1,9 @@
+machine learning is an important area of computer science that affects many real-world applications.
+
+machine learning is an important area of computer science that affects many real-world applications.
+
+Students often struggle with machine learning, especially when implementing algorithms from scratch.
+
+Students often struggle with machine learning, especially when implementing algorithms from scratch.
+
+We present an introduction to machine learning with several practical examples and exercises.

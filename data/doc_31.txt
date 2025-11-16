@@ -1,0 +1,9 @@
+Students often struggle with search engine, especially when implementing algorithms from scratch.
+
+The goal of this text is to provide an overview of search engine for beginners and advanced readers.
+
+The goal of this text is to provide an overview of search engine for beginners and advanced readers.
+
+This document discusses search engine and explains basic concepts, models and algorithms.
+
+The goal of this text is to provide an overview of search engine for beginners and advanced readers.

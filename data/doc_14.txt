@@ -1,0 +1,9 @@
+This document discusses artificial intelligence and explains basic concepts, models and algorithms.
+
+This document discusses artificial intelligence and explains basic concepts, models and algorithms.
+
+artificial intelligence is an important area of computer science that affects many real-world applications.
+
+artificial intelligence is an important area of computer science that affects many real-world applications.
+
+Students often struggle with artificial intelligence, especially when implementing algorithms from scratch.

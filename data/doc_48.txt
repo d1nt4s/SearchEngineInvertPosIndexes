@@ -1,0 +1,9 @@
+The goal of this text is to provide an overview of artificial intelligence for beginners and advanced readers.
+
+This document discusses artificial intelligence and explains basic concepts, models and algorithms.
+
+Students often struggle with artificial intelligence, especially when implementing algorithms from scratch.
+
+We present an introduction to artificial intelligence with several practical examples and exercises.
+
+Students often struggle with artificial intelligence, especially when implementing algorithms from scratch.

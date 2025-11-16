@@ -1,0 +1,9 @@
+This document discusses operating systems and explains basic concepts, models and algorithms.
+
+The goal of this text is to provide an overview of operating systems for beginners and advanced readers.
+
+operating systems is an important area of computer science that affects many real-world applications.
+
+The goal of this text is to provide an overview of operating systems for beginners and advanced readers.
+
+operating systems is an important area of computer science that affects many real-world applications.

@@ -1,0 +1,9 @@
+We present an introduction to database systems with several practical examples and exercises.
+
+Students often struggle with database systems, especially when implementing algorithms from scratch.
+
+The goal of this text is to provide an overview of database systems for beginners and advanced readers.
+
+This document discusses database systems and explains basic concepts, models and algorithms.
+
+We present an introduction to database systems with several practical examples and exercises.

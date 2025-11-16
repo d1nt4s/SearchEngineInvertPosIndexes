@@ -1,0 +1,9 @@
+artificial intelligence is an important area of computer science that affects many real-world applications.
+
+We present an introduction to artificial intelligence with several practical examples and exercises.
+
+This document discusses artificial intelligence and explains basic concepts, models and algorithms.
+
+We present an introduction to artificial intelligence with several practical examples and exercises.
+
+artificial intelligence is an important area of computer science that affects many real-world applications.

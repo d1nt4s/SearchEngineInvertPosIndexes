@@ -1,0 +1,9 @@
+Students often struggle with natural language processing, especially when implementing algorithms from scratch.
+
+We present an introduction to natural language processing with several practical examples and exercises.
+
+The goal of this text is to provide an overview of natural language processing for beginners and advanced readers.
+
+Students often struggle with natural language processing, especially when implementing algorithms from scratch.
+
+We present an introduction to natural language processing with several practical examples and exercises.

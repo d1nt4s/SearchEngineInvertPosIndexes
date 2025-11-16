@@ -1,0 +1,9 @@
+Students often struggle with database systems, especially when implementing algorithms from scratch.
+
+The goal of this text is to provide an overview of database systems for beginners and advanced readers.
+
+database systems is an important area of computer science that affects many real-world applications.
+
+We present an introduction to database systems with several practical examples and exercises.
+
+The goal of this text is to provide an overview of database systems for beginners and advanced readers.

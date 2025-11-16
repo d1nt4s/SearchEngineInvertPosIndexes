@@ -1,0 +1,9 @@
+The goal of this text is to provide an overview of machine learning for beginners and advanced readers.
+
+This document discusses machine learning and explains basic concepts, models and algorithms.
+
+This document discusses machine learning and explains basic concepts, models and algorithms.
+
+machine learning is an important area of computer science that affects many real-world applications.
+
+The goal of this text is to provide an overview of machine learning for beginners and advanced readers.

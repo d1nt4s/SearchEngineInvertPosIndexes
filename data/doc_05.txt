@@ -1,0 +1,9 @@
+computer networks is an important area of computer science that affects many real-world applications.
+
+Students often struggle with computer networks, especially when implementing algorithms from scratch.
+
+This document discusses computer networks and explains basic concepts, models and algorithms.
+
+computer networks is an important area of computer science that affects many real-world applications.
+
+We present an introduction to computer networks with several practical examples and exercises.

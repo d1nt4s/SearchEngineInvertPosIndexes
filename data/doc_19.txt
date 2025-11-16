@@ -1,0 +1,9 @@
+data mining is an important area of computer science that affects many real-world applications.
+
+We present an introduction to data mining with several practical examples and exercises.
+
+Students often struggle with data mining, especially when implementing algorithms from scratch.
+
+The goal of this text is to provide an overview of data mining for beginners and advanced readers.
+
+Students often struggle with data mining, especially when implementing algorithms from scratch.

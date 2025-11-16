@@ -1,0 +1,9 @@
+This document discusses search engine and explains basic concepts, models and algorithms.
+
+The goal of this text is to provide an overview of search engine for beginners and advanced readers.
+
+search engine is an important area of computer science that affects many real-world applications.
+
+Students often struggle with search engine, especially when implementing algorithms from scratch.
+
+This document discusses search engine and explains basic concepts, models and algorithms.

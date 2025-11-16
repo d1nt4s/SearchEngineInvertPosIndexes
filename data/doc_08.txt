@@ -1,0 +1,9 @@
+computer networks is an important area of computer science that affects many real-world applications.
+
+computer networks is an important area of computer science that affects many real-world applications.
+
+The goal of this text is to provide an overview of computer networks for beginners and advanced readers.
+
+This document discusses computer networks and explains basic concepts, models and algorithms.
+
+The goal of this text is to provide an overview of computer networks for beginners and advanced readers.

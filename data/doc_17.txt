@@ -1,0 +1,9 @@
+The goal of this text is to provide an overview of operating systems for beginners and advanced readers.
+
+The goal of this text is to provide an overview of operating systems for beginners and advanced readers.
+
+We present an introduction to operating systems with several practical examples and exercises.
+
+We present an introduction to operating systems with several practical examples and exercises.
+
+This document discusses operating systems and explains basic concepts, models and algorithms.

@@ -1,0 +1,9 @@
+This document discusses natural language processing and explains basic concepts, models and algorithms.
+
+natural language processing is an important area of computer science that affects many real-world applications.
+
+The goal of this text is to provide an overview of natural language processing for beginners and advanced readers.
+
+natural language processing is an important area of computer science that affects many real-world applications.
+
+The goal of this text is to provide an overview of natural language processing for beginners and advanced readers.

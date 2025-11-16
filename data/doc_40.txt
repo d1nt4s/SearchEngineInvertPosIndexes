@@ -1,0 +1,9 @@
+Students often struggle with computer networks, especially when implementing algorithms from scratch.
+
+This document discusses computer networks and explains basic concepts, models and algorithms.
+
+The goal of this text is to provide an overview of computer networks for beginners and advanced readers.
+
+This document discusses computer networks and explains basic concepts, models and algorithms.
+
+The goal of this text is to provide an overview of computer networks for beginners and advanced readers.

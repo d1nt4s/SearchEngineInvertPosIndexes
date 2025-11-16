@@ -1,0 +1,9 @@
+This document discusses information retrieval and explains basic concepts, models and algorithms.
+
+Students often struggle with information retrieval, especially when implementing algorithms from scratch.
+
+Students often struggle with information retrieval, especially when implementing algorithms from scratch.
+
+The goal of this text is to provide an overview of information retrieval for beginners and advanced readers.
+
+information retrieval is an important area of computer science that affects many real-world applications.

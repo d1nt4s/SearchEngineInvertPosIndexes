@@ -1,0 +1,9 @@
+This document discusses search engine and explains basic concepts, models and algorithms.
+
+search engine is an important area of computer science that affects many real-world applications.
+
+This document discusses search engine and explains basic concepts, models and algorithms.
+
+We present an introduction to search engine with several practical examples and exercises.
+
+Students often struggle with search engine, especially when implementing algorithms from scratch.

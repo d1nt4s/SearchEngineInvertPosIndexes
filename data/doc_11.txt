@@ -1,0 +1,9 @@
+operating systems is an important area of computer science that affects many real-world applications.
+
+Students often struggle with operating systems, especially when implementing algorithms from scratch.
+
+operating systems is an important area of computer science that affects many real-world applications.
+
+This document discusses operating systems and explains basic concepts, models and algorithms.
+
+We present an introduction to operating systems with several practical examples and exercises.
