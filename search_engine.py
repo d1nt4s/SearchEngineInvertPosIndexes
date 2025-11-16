@@ -193,6 +193,26 @@ class SearchEngine:
 
         return candidates
 
+    def _candidate_docs(self, terms: List[str]) -> Set[int]:
+        """
+        Возвращает множество документов, в которых есть хотя бы один из термов.
+        Используем для ранжирования, чтобы не считать нули для всех остальных.
+        """
+        candidates: Set[int] = set()
+        for term in terms:
+            candidates |= self.inverted_index.get(term, set())
+        return candidates
+
+    def _idf(self, term: str) -> float:
+        """
+        IDF для схемы ltc (только для запроса).
+        idf = log10(N / df)
+        """
+        df = len(self.inverted_index.get(term, []))
+        if df == 0:
+            return 0.0
+        return math.log10(self.N / df)
+
 
     # ---------- ПОСТРОЕНИЕ ИНДЕКСОВ ----------
 
@@ -388,8 +408,93 @@ class SearchEngine:
 
         return result_docs
 
-    # TODO: rank_jaccard()
-    # TODO: rank_cosine()
+    def rank_jaccard(self, query: str, top_k: int = 10) -> List[Tuple[int, float]]:
+        """
+        Ранжирование по Jaccard коэффициенту.
+        Возвращает список (doc_id, score), отсортированный по убыванию score.
+        """
+        terms = self._tokenize(query)
+        if not terms:
+            return []
+
+        query_set = set(terms)
+
+        # Берем только документы, в которых есть хотя бы один терм
+        candidate_docs = self._candidate_docs(terms)
+        scores: List[Tuple[int, float]] = []
+
+        for doc_id in candidate_docs:
+            doc_terms = set(self.doc_term_freqs[doc_id].keys())
+            intersection = len(query_set & doc_terms)
+            union = len(query_set | doc_terms)
+            if union == 0:
+                continue
+            score = intersection / union
+            if score > 0:
+                scores.append((doc_id, score))
+
+        # сортируем по убыванию score, при равенстве – по doc_id
+        scores.sort(key=lambda x: (-x[1], x[0]))
+        return scores[:top_k]
+
+    def rank_cosine(self, query: str, top_k: int = 10) -> List[Tuple[int, float]]:
+        """
+        Ранжирование по TF-IDF (lnc.ltc) + косинусная схожесть.
+        Возвращает список (doc_id, score), отсортированный по убыванию score.
+        """
+        terms = self._tokenize(query)
+        if not terms:
+            return []
+
+        # tf_q
+        tf_q = Counter(terms)
+
+        # веса запроса (ltc): w_tq = (1 + log10(tf_q)) * idf
+        query_weights: Dict[str, float] = {}
+        for term, tf in tf_q.items():
+            if tf <= 0:
+                continue
+            w_tq = (1 + math.log10(tf)) * self._idf(term)
+            if w_tq > 0:
+                query_weights[term] = w_tq
+
+        if not query_weights:
+            return []
+
+        # нормировка запроса (c)
+        sq_sum = sum(w * w for w in query_weights.values())
+        norm_q = math.sqrt(sq_sum) if sq_sum > 0 else 1.0
+        for term in list(query_weights.keys()):
+            query_weights[term] /= norm_q
+
+        # кандидаты – документы, содержащие хотя бы один терм запроса
+        candidate_docs = self._candidate_docs(list(query_weights.keys()))
+        scores: List[Tuple[int, float]] = []
+
+        for doc_id in candidate_docs:
+            doc_tf = self.doc_term_freqs[doc_id]
+            norm_d = self.doc_norms.get(doc_id, 1.0)
+            if norm_d == 0:
+                continue
+
+            # скалярное произведение: sum_t w_tq * w_td
+            dot = 0.0
+            for term, w_tq in query_weights.items():
+                tf_d = doc_tf.get(term, 0)
+                if tf_d == 0:
+                    continue
+                w_td = 1 + math.log10(tf_d)  # lnc: только log(tf), без idf, нормировка уже в norm_d
+                dot += w_tq * w_td
+
+            if dot == 0.0:
+                continue
+
+            score = dot / norm_d
+            scores.append((doc_id, score))
+
+        scores.sort(key=lambda x: (-x[1], x[0]))
+        return scores[:top_k]
+
 
 def main():
     data_dir = "data"
@@ -398,23 +503,63 @@ def main():
     engine.build_indexes()
     print(f"Done. Loaded {engine.N} documents.")
 
-    # Пример: фразовый поиск
-    # Wildcard search REPL
     while True:
-        pattern = input("\nWildcard query (empty to exit): ").strip()
-        if not pattern:
+        print("\n=== MENU ===")
+        print("1) Boolean search")
+        print("2) Phrase search")
+        print("3) Wildcard search")
+        print("4) Print inverted index (first N terms)")
+        print("5) Ranking (Jaccard + Cosine)")
+        print("0) Exit")
+        choice = input("Choice: ").strip()
+
+        if choice == "0":
             break
-        res = engine.search_wildcard(pattern)
-        print(f"Found {len(res)} documents for wildcard [{pattern}]:")
-        for doc_id in sorted(res):
-            print(" ", doc_id, engine.doc_id_to_path[doc_id])
 
+        elif choice == "1":
+            q = input("Boolean query: ").strip()
+            res = engine.search_boolean(q)
+            print(f"Found {len(res)} documents:")
+            for doc_id in sorted(res):
+                print(" ", doc_id, engine.doc_id_to_path[doc_id])
 
-    # Тут можешь оставить/убрать REPL для Boolean-поиска,
-    # который мы делали раньше.
+        elif choice == "2":
+            q = input("Phrase query (with or without quotes): ").strip()
+            res = engine.search_phrase(q)
+            print(f"Found {len(res)} documents:")
+            for doc_id in sorted(res):
+                print(" ", doc_id, engine.doc_id_to_path[doc_id])
 
+        elif choice == "3":
+            q = input("Wildcard pattern (* allowed): ").strip()
+            res = engine.search_wildcard(q)
+            print(f"Found {len(res)} documents:")
+            for doc_id in sorted(res):
+                print(" ", doc_id, engine.doc_id_to_path[doc_id])
 
-    # Позже сюда добавим демо-вызовы методов поиска и ранжирования.
+        elif choice == "4":
+            n_str = input("How many terms to print (empty = all): ").strip()
+            n = int(n_str) if n_str else None
+            engine.print_inverted_index(max_terms=n)
+
+        elif choice == "5":
+            q = input("Ranking query: ").strip()
+
+            print("\nTop 10 by Jaccard:")
+            jaccard_results = engine.rank_jaccard(q, top_k=10)
+            for doc_id, score in jaccard_results:
+                path = engine.doc_id_to_path.get(doc_id, f"id={doc_id}")
+                print(f"  {doc_id:3d}  score={score:.4f}  {path}")
+
+            print("\nTop 10 by cosine (TF-IDF lnc.ltc):")
+            cosine_results = engine.rank_cosine(q, top_k=10)
+            for doc_id, score in cosine_results:
+                path = engine.doc_id_to_path.get(doc_id, f"id={doc_id}")
+                print(f"  {doc_id:3d}  score={score:.4f}  {path}")
+
+        else:
+            print("Unknown choice.")
+
 
 
 if __name__ == "__main__":
