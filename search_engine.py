@@ -495,6 +495,23 @@ class SearchEngine:
         scores.sort(key=lambda x: (-x[1], x[0]))
         return scores[:top_k]
 
+    def print_inverted_index(self, max_terms: int = None):
+        """
+        Выводит инвертированный индекс в читаемом формате.
+        :param max_terms: максимальное количество терминов для вывода (None = все)
+        """
+        terms = sorted(self.inverted_index.keys())
+        
+        if max_terms is not None and max_terms > 0:
+            terms = terms[:max_terms]
+        
+        print(f"\nInverted Index ({len(terms)} terms):")
+        print("-" * 60)
+        
+        for term in terms:
+            doc_ids = sorted(self.inverted_index[term])
+            print(f"{term:20s} -> {doc_ids}")
+
 
 def main():
     data_dir = "data"
